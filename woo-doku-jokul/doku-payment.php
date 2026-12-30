@@ -6,7 +6,7 @@ if ( ! defined( 'ABSPATH' ) ) exit;
  * Plugin Name: DOKU Accept Payments
  * Plugin URI: https://github.com/PTNUSASATUINTIARTHA-DOKU/doku-woocommerce-plugin
  * Description: Accept payment through various payment channels with DOKU. Make it easy for your customers to purchase on your store.
- * Version: 1.3.34
+ * Version: 1.3.35
  * Author: DOKU
  * Author URI: http://www.doku.com
  * License: GPLv2 or later
@@ -212,10 +212,12 @@ function doku_payment_register_payment_method_type() {
     }
 
     require_once plugin_dir_path(__FILE__) . 'Block/DokuCheckoutBlock.php';
+    require_once plugin_dir_path(__FILE__) . 'Block/DokuIntegrationBlock.php';
 	
     add_action('woocommerce_blocks_payment_method_type_registration',
     function (Automattic\WooCommerce\Blocks\Payments\PaymentMethodRegistry $payment_method_registry) {
         $payment_method_registry->register(new Doku_Checkout_Blocks);
+        $payment_method_registry->register(new Doku_Integration_Blocks);
     });
 }
 

@@ -7,9 +7,52 @@ define("DOKU_PAYMENT_HTML_EMAIL_HEADERS", array('Content-Type: text/html; charse
 class DokuUtils
 {
     
+    public static function get_order_meta($order, $key)
+    {
+        if (!$order) {
+            return '';
+        }
+
+        $value = '';
+        if (method_exists($order, 'get_meta')) {
+            $value = $order->get_meta($key, true);
+        }
+
+        if (($value === '' || $value === null || $value === false) && method_exists($order, 'get_id') && function_exists('get_post_meta')) {
+            $value = get_post_meta($order->get_id(), $key, true);
+        }
+
+        return $value;
+    }
+
+    private function is_valid_order_for_invoice($candidateOrder, $invoiceNumber, $metaKey = null)
+    {
+        if (!$candidateOrder || !method_exists($candidateOrder, 'get_id')) {
+            return false;
+        }
+
+        if (method_exists($candidateOrder, 'get_status') && $candidateOrder->get_status() === 'trash') {
+            return false;
+        }
+
+        if ((string) $candidateOrder->get_order_number() === $invoiceNumber) {
+            return true;
+        }
+
+        if ((string) self::get_order_meta($candidateOrder, '_doku_invoice_number') === $invoiceNumber) {
+            return true;
+        }
+
+        if ($metaKey !== null && (string) self::get_order_meta($candidateOrder, $metaKey) === $invoiceNumber) {
+            return true;
+        }
+
+        return false;
+    }
+
     public function get_order_by_invoice($invoiceNumber)
     {
-        $invoiceNumber = (string) $invoiceNumber;
+        $invoiceNumber = trim((string) $invoiceNumber);
         if ($invoiceNumber === '') {
             return false;
         }
@@ -17,7 +60,7 @@ class DokuUtils
         $order = false;
         if (ctype_digit($invoiceNumber)) {
             $candidateOrder = wc_get_order((int) $invoiceNumber);
-            if ($candidateOrder && ((string) $candidateOrder->get_order_number() === $invoiceNumber || (string) get_post_meta($candidateOrder->get_id(), '_doku_invoice_number', true) === $invoiceNumber)) {
+            if ($this->is_valid_order_for_invoice($candidateOrder, $invoiceNumber)) {
                 $order = $candidateOrder;
             }
         }
@@ -26,7 +69,7 @@ class DokuUtils
             $resolvedOrderId = wc_get_order_id_by_order_number($invoiceNumber);
             if ($resolvedOrderId) {
                 $candidateOrder = wc_get_order($resolvedOrderId);
-                if ($candidateOrder && ((string) $candidateOrder->get_order_number() === $invoiceNumber || (string) get_post_meta($candidateOrder->get_id(), '_doku_invoice_number', true) === $invoiceNumber)) {
+                if ($this->is_valid_order_for_invoice($candidateOrder, $invoiceNumber)) {
                     $this->doku_log($this, 'RESOLVEORDERID VIA WC FUNCTION > ' . $resolvedOrderId, $invoiceNumber);
                     $order = $candidateOrder;
                 }
@@ -34,16 +77,47 @@ class DokuUtils
         }
 
         if (!$order) {
-            foreach (array('_order_number', '_doku_invoice_number') as $metaKey) {
-                $matchingOrders = wc_get_orders(array(
-                    'limit'      => 1,
-                    'meta_key'   => $metaKey,
-                    'meta_value' => $invoiceNumber,
-                ));
-                if (!empty($matchingOrders)) {
-                    $order = reset($matchingOrders);
-                    $this->doku_log($this, 'RESOLVEORDERID VIA WC_GET_ORDERS (' . $metaKey . ') > ' . $order->get_id(), $invoiceNumber);
-                    break;
+            global $wpdb;
+            foreach (array('_doku_invoice_number', '_order_number') as $metaKey) {
+                if (function_exists('wc_get_orders')) {
+                    $matchingOrders = wc_get_orders(array(
+                        'limit'      => 1,
+                        'orderby'    => 'date',
+                        'order'      => 'DESC',
+                        'meta_query' => array(
+                            array(
+                                'key'     => $metaKey,
+                                'value'   => $invoiceNumber,
+                                'compare' => '=',
+                            ),
+                        ),
+                    ));
+                    if (!empty($matchingOrders)) {
+                        $candidateOrder = reset($matchingOrders);
+                        if ($this->is_valid_order_for_invoice($candidateOrder, $invoiceNumber, $metaKey)) {
+                            $order = $candidateOrder;
+                            $this->doku_log($this, 'RESOLVEORDERID VIA WC_GET_ORDERS (' . $metaKey . ') > ' . $order->get_id(), $invoiceNumber);
+                            break;
+                        }
+                    }
+                }
+
+                if (!$order && isset($wpdb) && isset($wpdb->postmeta)) {
+                    $postMetaOrderId = $wpdb->get_var(
+                        $wpdb->prepare(
+                            "SELECT post_id FROM {$wpdb->postmeta} WHERE meta_key = %s AND meta_value = %s ORDER BY meta_id DESC LIMIT 1",
+                            $metaKey,
+                            $invoiceNumber
+                        )
+                    );
+                    if ($postMetaOrderId) {
+                        $candidateOrder = wc_get_order((int) $postMetaOrderId);
+                        if ($this->is_valid_order_for_invoice($candidateOrder, $invoiceNumber, $metaKey)) {
+                            $order = $candidateOrder;
+                            $this->doku_log($this, 'RESOLVEORDERID VIA POSTMETA FALLBACK (' . $metaKey . ') > ' . $order->get_id(), $invoiceNumber);
+                            break;
+                        }
+                    }
                 }
             }
         }
