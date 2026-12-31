@@ -323,7 +323,8 @@ class DokuCheckoutModule extends WC_Payment_Gateway
             'environment' => $this->environmentPaymentJokul
         );
         
-        update_post_meta($order_id, '_doku_invoice_number', (string) $params['invoiceNumber']);
+        $order->update_meta_data('_doku_invoice_number', (string) $params['invoiceNumber']);
+        $order->save();
         update_post_meta($order_id, 'checkoutParams', $params);
         update_post_meta($order_id, 'checkoutConfig', $config); 
 
@@ -704,8 +705,8 @@ class DokuCheckoutModule extends WC_Payment_Gateway
     public static function doku_display_payment_status_in_billing( $order ) {
         if ( $order->get_payment_method() === 'doku_checkout' ) {
             $order_id = $order->get_id();
-            $invoice_number = get_post_meta($order_id, '_doku_invoice_number', true);
-            if ($invoice_number === '' || $invoice_number === null) {
+            $invoice_number = DokuUtils::get_order_meta($order, '_doku_invoice_number');
+            if ($invoice_number === '' || $invoice_number === null || $invoice_number === false) {
                 $params = get_post_meta($order_id, 'checkoutParams', true);
                 $invoice_number = (is_array($params) && isset($params['invoiceNumber'])) ? (string) $params['invoiceNumber'] : '';
             } else {

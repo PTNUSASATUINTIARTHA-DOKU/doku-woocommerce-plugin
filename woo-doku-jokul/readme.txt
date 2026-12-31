@@ -8,7 +8,7 @@ Requires PHP: 7.3
 Requires Plugins: woocommerce
 WC requires at least: 5.0
 WC tested up to: 11.0.0
-Stable tag: 1.3.34
+Stable tag: 1.3.35
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 DOKU plugin offers a secure payment with DOKU Checkout, letting customers choose from various payment methods and complete transactions seamlessly.
@@ -26,12 +26,14 @@ Refer to our [documentation](https://docs.doku.com/accept-payments/integration-t
 
 == Upgrade Notice ==
 
-= 1.3.34 =
-Improved compatibility with third-party plugins that manage custom invoice numbers.
-Strengthened security measures for log handling.
+= 1.3.35 =
+Improved HPOS compatibility for custom/sequential invoice number lookup and resolved WooCommerce Blocks compatibility notice on DOKU Integration.
 
- 
 == Change Log ==
+
+= 1.3.35 =
+Improved HPOS compatibility for custom/sequential invoice number lookup.
+Resolved WooCommerce Blocks compatibility notice on DOKU Integration settings.
 
 = 1.3.34 =
 Improved compatibility with third-party plugins that manage custom invoice numbers.
